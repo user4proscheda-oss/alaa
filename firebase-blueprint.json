@@ -1,0 +1,307 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile with household role (husband or wife) and asymmetric viewer authorization.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Member display name shown on their personal finance section."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified user email address (PII, owner-read only)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "CAD", "AUD", "JPY"],
+          "description": "Preferred ISO 4217 display currency."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["husband", "wife"],
+          "description": "Household role governing asymmetric section visibility."
+        },
+        "roleConfigured": {
+          "type": "boolean",
+          "description": "Whether the user has completed initial name and role selection."
+        },
+        "authorizedViewerEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Lowercase email of husband authorized to view a wife's section (always empty for husband accounts)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "currency",
+        "role",
+        "roleConfigured",
+        "authorizedViewerEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HouseholdLink": {
+      "title": "HouseholdLink",
+      "description": "One-way read authorization link created by a wife granting her husband read access to her section.",
+      "type": "object",
+      "properties": {
+        "wifeUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Wife's Firebase Auth UID matching the document ID."
+        },
+        "wifeName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Wife's display name shown in the husband's section switcher."
+        },
+        "husbandEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Lowercase Google email of the husband allowed to view this section."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["wifeUid", "wifeName", "husbandEmail", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Member-owned expense or income category with monthly budget limit and auto-categorization keywords.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Member name associated with this category."
+        },
+        "authorizedViewerEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Lowercase email of husband allowed read-only list/get access (empty for husband)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48,
+          "description": "Category display name."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "description": "Whether this category tracks expenses or income."
+        },
+        "color": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex color swatch for charts and markers."
+        },
+        "monthlyBudget": {
+          "type": "number",
+          "description": "Monthly budget cap in user currency (0 means unbudgeted)."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Up to 15 lowercase merchant keywords for automatic transaction categorization."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "ownerName",
+        "authorizedViewerEmail",
+        "name",
+        "type",
+        "color",
+        "monthlyBudget",
+        "keywords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A single expense, income, or payment entry recorded under a household member's name.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Member name under whom this money/payment is recorded."
+        },
+        "authorizedViewerEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Lowercase email of husband allowed read-only list/get access (empty for husband)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["expense", "income"],
+          "description": "Transaction direction."
+        },
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount (> 0 and <= 100000000)."
+        },
+        "merchant": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Merchant, payee, or income source name."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Short line description."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Document ID of an existing Category owned by the user."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date (YYYY-MM-DD)."
+        },
+        "month": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Billing month partition (YYYY-MM)."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Card", "Bank Transfer", "Cash", "Direct Debit", "Other"],
+          "description": "Account or payment instrument."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300,
+          "description": "Optional user memo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "ownerName",
+        "authorizedViewerEmail",
+        "type",
+        "amount",
+        "merchant",
+        "description",
+        "categoryId",
+        "date",
+        "month",
+        "paymentMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile with household role."
+    },
+    "/householdLinks/{wifeUid}": {
+      "schema": { "$ref": "#/entities/HouseholdLink" },
+      "description": "One-way read link allowing the named husband to discover and view the wife's section."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Member-owned expense/income categories and monthly budget limits."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Member-owned financial ledger entries linked to a valid Category."
+    }
+  }
+}

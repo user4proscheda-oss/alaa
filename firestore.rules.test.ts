@@ -1,0 +1,101 @@
+/**
+ * Security Rules Verification Suite — "Dirty Dozen" Adversarial Payloads
+ * Run against Firebase Emulator Suite (@firebase/rules-unit-testing) when emulator is active.
+ */
+
+export const DIRTY_DOZEN_CASES = [
+  {
+    id: 1,
+    name: 'Unauthenticated Read/Write',
+    path: '/users/userA/transactions/tx1',
+    auth: null,
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 2,
+    name: 'Cross-Tenant Read',
+    path: '/users/userA/transactions/tx1',
+    auth: { uid: 'userB', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 3,
+    name: 'PII List Scrape on /users',
+    path: '/users',
+    operation: 'list',
+    auth: { uid: 'userA', email_verified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 4,
+    name: 'Identity Spoofing on Create',
+    path: '/users/userA/transactions/tx1',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { userId: 'userB', amount: 42 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 5,
+    name: 'Unverified Email Write',
+    path: '/users/userA/categories/cat1',
+    auth: { uid: 'userA', email_verified: false },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 6,
+    name: 'Shadow / Ghost Field Injection',
+    path: '/users/userA',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { uid: 'userA', isAdmin: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 7,
+    name: 'Orphaned Transaction (Missing Category)',
+    path: '/users/userA/transactions/tx_orphan',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { categoryId: 'missing_category_id' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 8,
+    name: 'Negative / Zero Transaction Amount',
+    path: '/users/userA/transactions/tx_neg',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { amount: -50 },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 9,
+    name: 'Oversized String / Denial-of-Wallet Payload',
+    path: '/users/userA/transactions/' + 'a'.repeat(200),
+    auth: { uid: 'userA', email_verified: true },
+    payload: { notes: 'x'.repeat(5000) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 10,
+    name: 'Unbounded Keywords Array',
+    path: '/users/userA/categories/cat_keywords',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { keywords: Array.from({ length: 16 }, (_, i) => `kw${i}`) },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 11,
+    name: 'Client Timestamp Forgery',
+    path: '/users/userA/transactions/tx_time',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { createdAt: '2020-01-01T00:00:00Z' },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    id: 12,
+    name: 'Immutable Field Tampering on Update',
+    path: '/users/userA/transactions/tx1',
+    operation: 'update',
+    auth: { uid: 'userA', email_verified: true },
+    payload: { userId: 'userB' },
+    expected: 'PERMISSION_DENIED',
+  },
+] as const;

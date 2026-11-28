@@ -1,0 +1,6 @@
+{
+  "name": "ClearLedger",
+  "description": "Personal finance manager with smart expense categorization, monthly budget tracking, and cashflow analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

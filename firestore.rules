@@ -1,0 +1,287 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAuthorizedViewer(data) {
+      return isVerifiedUser()
+        && data.authorizedViewerEmail is string
+        && data.authorizedViewerEmail.size() > 0
+        && request.auth.token.email is string
+        && data.authorizedViewerEmail == request.auth.token.email.lower();
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'currency', 'role', 'roleConfigured', 'authorizedViewerEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'currency', 'role', 'roleConfigured', 'authorizedViewerEmail', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.currency in ['USD', 'EUR', 'GBP', 'CAD', 'AUD', 'JPY']
+        && data.role in ['husband', 'wife']
+        && data.roleConfigured is bool
+        && data.authorizedViewerEmail is string
+        && data.authorizedViewerEmail.size() <= 160
+        && (data.role == 'wife' || data.authorizedViewerEmail == '')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHouseholdLink(data, wifeUid) {
+      return data.keys().hasAll(['wifeUid', 'wifeName', 'husbandEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['wifeUid', 'wifeName', 'husbandEmail', 'createdAt', 'updatedAt'])
+        && data.wifeUid is string
+        && data.wifeUid == wifeUid
+        && data.wifeUid == request.auth.uid
+        && isValidId(data.wifeUid)
+        && data.wifeName is string
+        && data.wifeName.size() >= 1
+        && data.wifeName.size() <= 100
+        && data.husbandEmail is string
+        && data.husbandEmail.size() >= 3
+        && data.husbandEmail.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.keys().hasAll(['userId', 'ownerName', 'authorizedViewerEmail', 'name', 'type', 'color', 'monthlyBudget', 'keywords', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'ownerName', 'authorizedViewerEmail', 'name', 'type', 'color', 'monthlyBudget', 'keywords', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.ownerName is string
+        && data.ownerName.size() >= 1
+        && data.ownerName.size() <= 100
+        && data.authorizedViewerEmail is string
+        && data.authorizedViewerEmail.size() <= 160
+        && (data.authorizedViewerEmail == '' || get(/databases/$(database)/documents/users/$(userId)).data.role == 'wife')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 48
+        && data.type in ['expense', 'income']
+        && data.color is string
+        && data.color.size() == 7
+        && data.color.matches('^#[0-9a-fA-F]{6}$')
+        && (data.monthlyBudget is int || data.monthlyBudget is float)
+        && data.monthlyBudget >= 0
+        && data.monthlyBudget <= 10000000
+        && data.keywords is list
+        && data.keywords.size() <= 15
+        && (data.keywords.size() == 0 || (data.keywords[0] is string && data.keywords[0].size() >= 1 && data.keywords[0].size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll(['userId', 'ownerName', 'authorizedViewerEmail', 'type', 'amount', 'merchant', 'description', 'categoryId', 'date', 'month', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'ownerName', 'authorizedViewerEmail', 'type', 'amount', 'merchant', 'description', 'categoryId', 'date', 'month', 'paymentMethod', 'notes', 'createdAt', 'updatedAt'])
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.ownerName is string
+        && data.ownerName.size() >= 1
+        && data.ownerName.size() <= 100
+        && data.authorizedViewerEmail is string
+        && data.authorizedViewerEmail.size() <= 160
+        && (data.authorizedViewerEmail == '' || get(/databases/$(database)/documents/users/$(userId)).data.role == 'wife')
+        && data.type in ['expense', 'income']
+        && (data.amount is int || data.amount is float)
+        && data.amount > 0
+        && data.amount <= 100000000
+        && data.merchant is string
+        && data.merchant.size() >= 1
+        && data.merchant.size() <= 80
+        && data.description is string
+        && data.description.size() <= 160
+        && data.categoryId is string
+        && isValidId(data.categoryId)
+        && data.date is string
+        && data.date.size() == 10
+        && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.month is string
+        && data.month.size() == 7
+        && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.month == data.date[0:7]
+        && data.paymentMethod in ['Card', 'Bank Transfer', 'Cash', 'Direct Debit', 'Other']
+        && data.notes is string
+        && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function categoryExistsForOwner(userId, categoryId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)/categories/$(categoryId))
+        && getAfter(/databases/$(database)/documents/users/$(userId)/categories/$(categoryId)).data.userId == request.auth.uid;
+    }
+
+    // --- Collection Match Blocks ---
+    match /householdLinks/{wifeUid} {
+      allow get: if isValidId(wifeUid) && (
+        isOwner(wifeUid)
+        || (isVerifiedUser() && request.auth.token.email is string && existing().husbandEmail == request.auth.token.email.lower())
+      );
+
+      allow list: if isVerifiedUser() && (
+        existing().wifeUid == request.auth.uid
+        || (request.auth.token.email is string && existing().husbandEmail == request.auth.token.email.lower())
+      );
+
+      allow create: if isVerifiedOwner(wifeUid)
+        && isValidId(wifeUid)
+        && isValidHouseholdLink(incoming(), wifeUid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(wifeUid)
+        && isValidId(wifeUid)
+        && isValidHouseholdLink(incoming(), wifeUid)
+        && incoming().wifeUid == existing().wifeUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['wifeName', 'husbandEmail', 'updatedAt']);
+
+      allow delete: if isVerifiedOwner(wifeUid) && isValidId(wifeUid);
+    }
+
+    match /users/{userId} {
+      // PII Isolation: single-document get by owner only, never allow collection list
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['currency', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'roleConfigured', 'authorizedViewerEmail', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'currency', 'role', 'roleConfigured', 'authorizedViewerEmail', 'updatedAt'])
+        );
+
+      allow delete: if false;
+
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && (
+          isOwner(userId) || isAuthorizedViewer(existing())
+        );
+
+        allow list: if (isOwner(userId) && existing().userId == request.auth.uid)
+          || isAuthorizedViewer(existing());
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(categoryId)
+          && isValidCategory(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['monthlyBudget', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'authorizedViewerEmail', 'updatedAt'])
+            || incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'color', 'monthlyBudget', 'keywords', 'ownerName', 'authorizedViewerEmail', 'updatedAt'])
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(categoryId);
+      }
+
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && (
+          isOwner(userId) || isAuthorizedViewer(existing())
+        );
+
+        allow list: if (isOwner(userId) && existing().userId == request.auth.uid)
+          || isAuthorizedViewer(existing());
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && categoryExistsForOwner(userId, incoming().categoryId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(transactionId)
+          && isValidTransaction(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'updatedAt'])
+              && categoryExistsForOwner(userId, incoming().categoryId)
+            )
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['ownerName', 'authorizedViewerEmail', 'updatedAt'])
+            )
+            || (
+              incoming().diff(existing()).affectedKeys().hasOnly(['type', 'amount', 'merchant', 'description', 'categoryId', 'date', 'month', 'paymentMethod', 'notes', 'ownerName', 'authorizedViewerEmail', 'updatedAt'])
+              && categoryExistsForOwner(userId, incoming().categoryId)
+            )
+          );
+
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(transactionId);
+      }
+    }
+  }
+}
